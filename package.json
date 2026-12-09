@@ -1,0 +1,21 @@
+{
+  "name": "@onewhoknows/directives",
+  "version": "1.0.0",
+  "description": "Hono Directives",
+  "homepage": "https://github.com/onewhoknows/directives#readme",
+  "bugs": {
+    "url": "https://github.com/onewhoknows/directives/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/onewhoknows/directives.git"
+  },
+  "license": "MIT",
+  "author": "https://github.com/onewhoknows",
+  "type": "module",
+  "main": "src/index.ts",
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "vite": "^8.4.2"
+  }
+}
