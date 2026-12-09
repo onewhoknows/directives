@@ -1,21 +1,21 @@
 // directives/src/cli.ts
 
-// B/c we are a Vite plugin, its code generation only runs when Vite starts
-// When we run a typecheck in production our Vite plugin hasn't been generated yet because Vite hasn't run
-// This script ensures does what our Vite plugin does from a cli context so our type check can work in production
+import fs from 'node:fs'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { generate, resolveConfig, type DirectivesConfig } from './pluginScript.ts'
 
-import fs from 'fs'
-import path from 'path'
-import { findDirectives, writeGeneratedFiles } from './pluginScript.ts'
+async function loadConfig(): Promise<Partial<DirectivesConfig>> {
+  for (const name of ['directives.config.ts', 'directives.config.js', 'directives.config.mjs']) {
+    const p = path.resolve(process.cwd(), name)
+    if (fs.existsSync(p)) {
+      const mod = await import(pathToFileURL(p).href)
+      return mod.default ?? {}
+    }
+  }
+  return {}
+}
 
-
-const searchDirs = ['src', 'npm']
-  .map(dir => path.join(process.cwd(), dir))
-  .filter(fullPath => fs.existsSync(fullPath))
-
-
-const allDirectives = searchDirs.flatMap(dir => findDirectives(dir))
-
-writeGeneratedFiles(allDirectives)
-
-console.log('✅ @hono-directives built')
+const cfg = resolveConfig(await loadConfig())
+const ds = generate(cfg)
+console.log(`✅ @onewhoknows/directives — ${ds.length} directives → ${cfg.outDir}`)

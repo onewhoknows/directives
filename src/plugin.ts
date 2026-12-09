@@ -1,61 +1,62 @@
 // directives/src/plugin.ts
 
-import fs from 'fs'
-import path from 'path'
+import path from 'node:path'
 import type { Plugin } from 'vite'
-import { findDirectives, writeGeneratedFiles } from './pluginScript.ts'
+import { generate, resolveConfig, type DirectivesConfig } from './pluginScript.ts'
 
-// Helper to search multiple directories
-function findDirectoriesToSearch(): string[] {
-  const directories = []
-  const cwd = process.cwd()
+export type { DirectivesConfig }
 
-  // Define directories to search
-  const dirsToSearch = ['src', 'npm']
+const PKG = '@onewhoknows/directives'
+const isDirectiveFile = (file: string) => /\.directive\.(ts|tsx)$/.test(file)
 
-  for (const dir of dirsToSearch) {
-    const fullPath = path.join(cwd, dir)
-    if (fs.existsSync(fullPath)) {
-      directories.push(fullPath)
-    }
-  }
+export default function directivesPlugin(partial: Partial<DirectivesConfig> = {}): Plugin {
+  const cfg = resolveConfig(partial)
+  let root = process.cwd()
 
-  return directories
-}
-
-export default function directivesPlugin(): Plugin {
-  const generate = () => {
-    const searchDirs = findDirectoriesToSearch()
-    const allDirectives = []
-
-    for (const dir of searchDirs) {
-      const directives = findDirectives(dir)
-      allDirectives.push(...directives)
-    }
-
-    if (allDirectives.length > 0) {
-      writeGeneratedFiles(allDirectives)
-    }
-  }
+  const run = () => generate(cfg)
 
   return {
     name: 'directives-gen',
-    configResolved() { generate() },
-    buildStart() { generate() },
+    enforce: 'pre',
+
+    config(userConfig) {
+      if (userConfig.root) root = path.resolve(userConfig.root)
+      return {
+        // CRITICAL: never pre-bundle raw TS that contains import.meta.glob
+        optimizeDeps: { exclude: [PKG] },
+        ssr: { noExternal: [PKG] },
+      }
+    },
+
+    configResolved(config) {
+      root = config.root
+      run()
+    },
+
+    buildStart() {
+      run()
+    },
+
     handleHotUpdate({ file, server }) {
-      if (/\.directive\.(ts|tsx)$/.test(file)) {
-        const searchDirs = findDirectoriesToSearch()
-        const isInSearchDir = searchDirs.some(dir => file.startsWith(dir))
+      if (!isDirectiveFile(file) || file.includes('node_modules')) return
 
-        if (isInSearchDir) {
-          generate()
+      const segments = file.split(path.sep)
+      if (segments.some((s) => cfg.exclude.includes(s))) return
 
-          // Invalidate all possible index files
-          for (const dir of searchDirs) {
-            const indexPath = path.join(dir, 'directives', 'index.ts')
-            const mod = server.moduleGraph.getModuleById(indexPath)
-            if (mod) server.moduleGraph.invalidateModule(mod)
-          }
+      run()
+
+      // 1) generated helper modules (index.js / index.d.ts)
+      const outAbs = path.resolve(root, cfg.outDir)
+      for (const name of ['index.js', 'index.d.ts']) {
+        const mod = server.moduleGraph.getModuleById(path.join(outAbs, name))
+        if (mod) server.moduleGraph.invalidateModule(mod)
+      }
+
+      // 2) the package's glob importer — module-level registryCache must reset
+      for (const mod of server.moduleGraph.idToModuleMap.values()) {
+        const id = mod.id?.replace(/\\/g, '/')
+        if (id?.includes(`${PKG}/src/index.ts`)) {
+          server.moduleGraph.invalidateModule(mod)
         }
       }
     },

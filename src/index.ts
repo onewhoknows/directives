@@ -40,10 +40,15 @@ export async function runDirectivesOnDemand(root: Document | Element = document)
 type DirectiveFn = (element: Element, ...args: any[]) => void
 
 
-
+// Root-absolute: resolved against the consumer's Vite root, not this file's location.
+// Works from node_modules, from a symlink, from pnpm's nested layout — anywhere.
 const directiveModules = import.meta.glob<{ default: DirectiveFn }>(
-  '../../../../**/*.directive.{ts,tsx}',
-  { eager: false }
+  [
+    '/**/*.directive.{ts,tsx}',
+    '!**/node_modules/**',
+    '!**/.git/**',
+  ],
+  { eager: false },
 )
 
 
