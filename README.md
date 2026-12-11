@@ -7,7 +7,7 @@
 ## Example Directive
 - Create:
   ```ts
-  // src/onClick.directive.ts
+  // src/onBtnClick.directive.ts
 
   export default (el: HTMLButtonElement, name: string) => { // this code runs in the browser
     el.addEventListener('click', () => {
@@ -20,17 +20,17 @@
   // src/Example.tsx
 
   import type { FC } from 'hono/jsx'
-  import { onClick } from '@onewhoknows/directives/compiled'
+  import { onBtnClick } from '@onewhoknows/directives/compiled'
 
   export const Example = (({ name }) => { // this code runs on the server
     return <>
-      <button type="button" data-directive={onClick(name)}>Click Me!</button>
+      <button data-directive={onBtnClick(name)} type="button">Click Me!</button>
     </>
   }) satisfies FC<{ name: string }>
   ```
-- Name of the directive matches the filename
-- Once a `.directive.ts` file is created, our Vite Plugin picks places access to it into `@onewhoknows/directives/compiled` on HMR
-- Hover over `data-directive={onClick(name)}` and you'll see a JSDOC comment w/ a link to go to the `.directive.ts` file
+- The name of the directive (e.g., `onBtnClick`) matches the directive's filename
+- Once a `.directive.ts` file is created, our Vite Plugin puts it @ `@onewhoknows/directives/compiled` via HMR
+- **Hover over a directive function (e.g., `onBtnClick()`) and you'll see a JSDoc comment w/ a link to go to its `.directive.ts` file**
 
 
 ## Install
@@ -45,12 +45,13 @@ npm i github:onewhoknows/directives#<commit-hash-from-url>
 // vite.config.ts
 
 import path from 'path'
+import directivesConfig from './directives.config'   // optional
 import directivesPlugin from '@onewhoknows/directives/plugin'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 export default defineConfig({
-  plugins: [directivesPlugin()],
+  plugins: [directivesPlugin(directivesConfig)],
   resolve: {
     alias: {
       '@onewhoknows/directives/compiled': path.resolve(__dirname, '.directives/index'),
@@ -68,7 +69,7 @@ export default defineConfig({
 ```
 
 ```ts
-// src/lib/run-directives.ts
+// src/run-directives.ts
 
 import { directives } from '@onewhoknows/directives/compiled'
 import { runDirectivesOnPageLoad } from '@onewhoknows/directives'
@@ -76,9 +77,29 @@ import { runDirectivesOnPageLoad } from '@onewhoknows/directives'
 runDirectivesOnPageLoad(directives)
 ```
 
-The plugin scans for `*.directive.ts` files and generates `.directives/index.js` + `index.d.ts` with:
-- a typed emitter per directive (returns the JSON string for `data-directive`)
-- a `directives` registry the runtime uses
+```tsx
+// src/renderer.tsx
+
+import { jsxRenderer } from 'hono/jsx-renderer'
+import { Script } from 'vite-ssr-components/hono'
+
+
+export const renderer = jsxRenderer(async ({ children }) => {
+  return <>
+    <html>
+      <head>
+        <Script src='/src/run-directives.ts' />
+      </head>
+
+      <body>
+        <main>{children}</main>
+      </body>
+    </html>
+  </>
+})
+```
+
+The plugin scans for `*.directive.ts` files and generates `.directives/index.js` and `.directives/index.d.ts`
 
 ## Config
 
@@ -130,20 +151,58 @@ export default {
 The generated registry imports them lazily and throws a clear error at runtime if the name isn't exported from the package.
 
 ## CLI
+- The plugin generates files when Vite starts. During `tsc --noEmit` / CI type checks, Vite hasn't run yet, so `.directives/index.d.ts` won't exist. Run the CLI first, package.json example:
+  ```json
+  "scripts": {
+    "typecheck": "directives && tsc --noEmit"
+  }
+  ```
+- Bash example:
+  ```bash
+  npx directives
+  ```
+- The CLI reads the same `directives.config.ts` and produces identical output to the plugin — no flags, no arguments.
 
-The plugin generates files when Vite starts. During `tsc --noEmit` / CI type checks, Vite hasn't run yet, so `.directives/index.d.ts` won't exist. Run the CLI first.
+## Dynamic DOM
+- Typically we have a Hono page and we want directives on that page to run on page load
+- This is what `run-directives.ts` + `renderer.tsx` do for us in the example above
+- Other times we have so code that we add to the DOM after the page load that we want directives to run on once they're placed into the DOM, example:
+  ```tsx
+  // src/example.api.tsx
 
-```json
-// package.json
-"scripts": {
-  "typecheck": "directives && tsc --noEmit"
-}
-```
+  import { Hono } from 'hono'
 
-Or ad‑hoc:
+  export default new Hono()
+    .get('/', (c) => { // this code runs on the server
+      return <>
+        <button data-directive={onBtnClick(name)} type="button">Click Me!</button>
+      </>
+      }
+    )
 
-```bash
-npx directives
-```
+  ```
 
-The CLI reads the same `directives.config.ts` and produces identical output to the plugin — no flags, no arguments.
+  ```ts
+  // src/onBtnClick.directive.ts
+
+  import { query } from '@onewhoknows/dom'
+  import type { AppType } from '@src/index'
+  import { createRPC } from '@onewhoknows/api/fe'
+  import { runDirectivesOnDemand } from '@onewhoknows/directives'
+
+
+  export default (el: HTMLButtonElement, name: string) => { // this code runs in the browser
+    const rpc = createRPC<AppType>()
+    const main = query('#main').one()
+
+    el.addEventListener('click', async () => {
+      if (main.innerHTML) return
+
+      const response = await rpc.api.example.$get()
+      const { html } = await response.json()
+
+      main.innerHTML = html
+      runDirectivesOnDemand(main)
+    })
+  }
+  ```
