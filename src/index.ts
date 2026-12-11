@@ -1,94 +1,66 @@
 // directives/src/index.ts
 
+type DirectiveFn = (element: Element, ...args: any[]) => void
+type DirectiveLoader = () => Promise<{ default: DirectiveFn }>
+type DirectiveRegistry = Record<string, DirectiveLoader>
 
 /**
- * Run directives across the entire document on initial page load
+ * Active registry. Populated by `registerDirectives()` or by passing a registry
+ * directly to `runDirectivesOnPageLoad` / `runDirectivesOnDemand`.
  */
-export function runDirectivesOnPageLoad() {
-  const run = () => {
-    const elements = document.querySelectorAll<Element>('[data-directive]')
-    processElements(elements)
-  }
+let directiveRegistry: DirectiveRegistry = {}
+
+/**
+ * Register directives from the generated `@onewhoknows/directives/compiled` module.
+ * Merges into the active registry; safe to call more than once.
+ */
+export function registerDirectives(registry: DirectiveRegistry): void {
+  directiveRegistry = { ...directiveRegistry, ...registry }
+}
+
+/**
+ * Run all directives in the document on initial page load.
+ * Accepts an optional registry so consumers can skip the separate
+ * `registerDirectives()` call:
+ *
+ *   import { directives } from '@onewhoknows/directives/compiled'
+ *   runDirectivesOnPageLoad(directives)
+ */
+export function runDirectivesOnPageLoad(registry?: DirectiveRegistry): Promise<void> {
+  if (registry) registerDirectives(registry)
+
+  const run = () => processElements(document.querySelectorAll<Element>('[data-directive]'))
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', run, { once: true })
-  } else {
-    run()
+    return new Promise<void>((resolve) => {
+      document.addEventListener(
+        'DOMContentLoaded',
+        () => { void run().then(resolve) },
+        { once: true },
+      )
+    })
   }
+  return run()
 }
-
-
 
 /**
- * Run directives on demand for a dynamically added root elements children
+ * Run directives on demand for a dynamically-added root's descendants.
+ * Same optional-registry convenience as `runDirectivesOnPageLoad`.
  */
-export async function runDirectivesOnDemand(root: Document | Element = document) {
-  const elements: Element[] = []
-
-  // Find all descendant elements with the directive
-  const descendants = root.querySelectorAll<Element>('[data-directive]')
-
-  for (const el of descendants) {
-    elements.push(el)
-  }
-
-  await processElements(elements)
+export function runDirectivesOnDemand(
+  root: Document | Element = document,
+  registry?: DirectiveRegistry,
+): Promise<void> {
+  if (registry) registerDirectives(registry)
+  return processElements(root.querySelectorAll<Element>('[data-directive]'))
 }
 
-
-
-type DirectiveFn = (element: Element, ...args: any[]) => void
-
-
-// Root-absolute: resolved against the consumer's Vite root, not this file's location.
-// Works from node_modules, from a symlink, from pnpm's nested layout — anywhere.
-const directiveModules = import.meta.glob<{ default: DirectiveFn }>(
-  [
-    '/**/*.directive.{ts,tsx}',
-    '!**/node_modules/**',
-    '!**/.git/**',
-  ],
-  { eager: false },
-)
-
-
-
-/* Cache the registry so we don't rebuild it on every onDemand call */
-let registryCache: Record<string, () => Promise<{ default: DirectiveFn }>> | null = null
-
-
-
-function getRegistry() {
-  if (registryCache) return registryCache
-
-  const registry: Record<string, () => Promise<{ default: DirectiveFn }>> = {}
-
-  for (const path in directiveModules) {
-    const fileName = path.split('/').pop() || ''
-    const name = fileName.replace(/\.directive\.(ts|tsx)$/, '')
-
-    if (name) {
-      const mod = directiveModules[path]
-
-      if (mod) {
-        registry[name] = mod
-      }
-    }
-  }
-
-  registryCache = registry
-  return registry
-}
-
-
-
-async function processElements(elements: Iterable<Element>) {
-  const registry = getRegistry()
+async function processElements(elements: ArrayLike<Element>): Promise<void> {
   const arr = Array.from(elements)
 
-  // resolve every directive module in parallel.
+  // Resolve every directive module in parallel.
   const resolved = await Promise.all(
-    arr.map(async el => {
+    arr.map(async (el) => {
       const raw = el.getAttribute('data-directive')
       if (!raw) return null
 
@@ -100,7 +72,7 @@ async function processElements(elements: Iterable<Element>) {
         return null
       }
 
-      const loader = registry[parsed.name]
+      const loader = directiveRegistry[parsed.name]
       if (!loader) {
         console.warn(`Directive "${parsed.name}" not found for element`, el)
         return null
@@ -108,10 +80,11 @@ async function processElements(elements: Iterable<Element>) {
 
       const mod = await loader()
       return { el, fn: mod.default, args: parsed.args ?? [] }
-    })
+    }),
   )
 
-  // run serially in document order so parent directives finish before their descendants' directives begin).
+  // Run serially in document order so parent directives finish before their
+  // descendants' directives begin.
   for (const r of resolved) {
     if (r && typeof r.fn === 'function') r.fn(r.el, ...r.args)
   }

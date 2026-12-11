@@ -1,16 +1,25 @@
 {
-  "include": [ "src" ],
+  "include": [
+    "src"
+  ],
   "compilerOptions": {
     "noEmit": true,
     "strict": true,
     "target": "ESNext",
     "module": "ESNext",
-    "skipLibCheck": true,
     "moduleResolution": "Bundler",
     "allowImportingTsExtensions": true,
-    "types": [
-      "vite/client",
-      "node"
+    "rewriteRelativeImportExtensions": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "lib": [
+      "ESNext",
+      "DOM",
+      "DOM.Iterable"
     ],
+    "types": [
+      "node"
+    ]
   }
 }
