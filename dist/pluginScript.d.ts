@@ -14,3 +14,4 @@ export declare function findDirectives(srcDir: string, exclude: string[]): Direc
 export declare function collectDirectives(cfg: DirectivesConfig, cwd?: string): Directive[];
 export declare function writeGeneratedFiles(ds: Directive[], cfg: DirectivesConfig, cwd?: string): void;
 export declare function generate(cfg: DirectivesConfig, cwd?: string): Directive[];
+//# sourceMappingURL=pluginScript.d.ts.map

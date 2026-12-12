@@ -23,3 +23,4 @@ export declare function runDirectivesOnPageLoad(registry?: DirectiveRegistry): P
  */
 export declare function runDirectivesOnDemand(root?: Document | Element, registry?: DirectiveRegistry): Promise<void>;
 export {};
+//# sourceMappingURL=index.d.ts.map

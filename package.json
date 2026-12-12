@@ -35,7 +35,7 @@
     "typecheck:scripts": "tsc -p scripts --noEmit",
     "build": "npm run build:js && npm run build:types",
     "typecheck": "tsc --noEmit && npm run typecheck:scripts",
-    "build:types": "tsc --noEmit false --declaration --emitDeclarationOnly --outDir dist --rootDir src",
+    "build:types": "tsc --noEmit false --emitDeclarationOnly --outDir dist --rootDir src",
     "build:js": "esbuild src/plugin.ts src/cli.ts --bundle --platform=node --format=esm --outdir=dist --external:vite"
   },
   "peerDependencies": {
