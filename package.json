@@ -1,7 +1,7 @@
 {
   "name": "@onewhoknows/directives",
   "version": "1.0.0",
-  "description": "Hono directives runtime + Vite plugin",
+  "description": "Pass data from Hono (server) to a directive (browser function) attached to an html element. The directive receives the element and Hono props.",
   "homepage": "https://github.com/onewhoknows/directives#readme",
   "bugs": {
     "url": "https://github.com/onewhoknows/directives/issues"

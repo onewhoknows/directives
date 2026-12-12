@@ -1,28 +1,25 @@
 # @onewhoknows/directives
+Pass data from [Hono](https://hono.dev/) (server) to a directive (browser function) attached to an html element. The directive receives the element and Hono props.
 
-- Pass data from [Hono](https://hono.dev/) (Server) to Directive (function that runs in the browser)
-- Directives are placed on an element
-- Directive receives element it's placed on and any props provided by Hono
-
-## Example Directive
-- Create:
+## Example
+- Directive (browser function):
   ```ts
   // src/onBtnClick.directive.ts
 
-  export default (el: HTMLButtonElement, name: string) => { // this code runs in the browser
+  export default (el: HTMLButtonElement, name: string) => {
     el.addEventListener('click', () => {
-      console.log({ name, el })
+      console.log({ el, name })
     })
   }
   ```
-- Use:
+- Hono (server):
   ```tsx
   // src/Example.tsx
 
   import type { FC } from 'hono/jsx'
   import { onBtnClick } from '@onewhoknows/directives/compiled'
 
-  export const Example = (({ name }) => { // this code runs on the server
+  export const Example = (({ name }) => {
     return <>
       <button data-directive={onBtnClick(name)} type="button">Click Me!</button>
     </>
