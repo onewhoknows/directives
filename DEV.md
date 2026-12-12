@@ -20,3 +20,4 @@
 1. Test it
     - `ssh -T git@github.com`
     - `Hi <github_username>! You've successfully authenticated, but GitHub does not provide shell access.`
+1. On first deploy an additional flow may happen w/ a pass code, on subsequent deploy's this won't happen
