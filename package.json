@@ -13,10 +13,13 @@
   "license": "MIT",
   "author": "https://github.com/onewhoknows",
   "type": "module",
-  "main": "./src/index.ts",
-  "types": "./src/index.ts",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "exports": {
-    ".": "./src/index.ts",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
     "./plugin": {
       "types": "./dist/plugin.d.ts",
       "import": "./dist/plugin.js"
@@ -34,7 +37,7 @@
     "typecheck": "scripts lib:typecheck",
     "commit": "scripts commit --steps typecheck,build",
     "build": "npm run build:js && scripts lib:build:types",
-    "build:js": "scripts lib:build:js src/plugin.ts src/cli.ts"
+    "build:js": "scripts lib:build:js src/index.ts src/plugin.ts src/cli.ts"
   },
   "peerDependencies": {
     "vite": ">=6"

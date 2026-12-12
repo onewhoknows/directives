@@ -6,7 +6,6 @@ import { generate, resolveConfig, type DirectivesConfig } from './pluginScript.t
 
 export type { DirectivesConfig }
 
-const PKG = '@onewhoknows/directives'
 const isDirectiveFile = (file: string) => /\.directive\.ts$/.test(file)
 
 export default function directivesPlugin(partial: Partial<DirectivesConfig> = {}): Plugin {
@@ -39,15 +38,6 @@ export default function directivesPlugin(partial: Partial<DirectivesConfig> = {}
   return {
     name: 'directives-gen',
     enforce: 'pre',
-
-    // TODO: removable once src/index.ts is compiled to dist/index.js
-    // (no more import.meta.glob → no need to opt out of pre-bundling).
-    config() {
-      return {
-        optimizeDeps: { exclude: [PKG] },
-        ssr: { noExternal: [PKG] },
-      }
-    },
 
     configResolved(config) {
       root = config.root

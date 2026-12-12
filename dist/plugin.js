@@ -150,7 +150,6 @@ function generate(cfg, cwd = process.cwd()) {
 }
 
 // src/plugin.ts
-var PKG = "@onewhoknows/directives";
 var isDirectiveFile = (file) => /\.directive\.ts$/.test(file);
 function directivesPlugin(partial = {}) {
   const cfg = resolveConfig(partial);
@@ -176,14 +175,6 @@ function directivesPlugin(partial = {}) {
   return {
     name: "directives-gen",
     enforce: "pre",
-    // TODO: removable once src/index.ts is compiled to dist/index.js
-    // (no more import.meta.glob → no need to opt out of pre-bundling).
-    config() {
-      return {
-        optimizeDeps: { exclude: [PKG] },
-        ssr: { noExternal: [PKG] }
-      };
-    },
     configResolved(config) {
       root = config.root;
       run();
