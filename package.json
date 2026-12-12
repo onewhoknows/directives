@@ -31,19 +31,20 @@
     "dist"
   ],
   "scripts": {
+    "deploy": "node scripts/deploy.ts",
+    "typecheck:scripts": "tsc -p scripts --noEmit",
     "build": "npm run build:js && npm run build:types",
-    "build:js": "esbuild src/plugin.ts src/cli.ts --bundle --platform=node --format=esm --outdir=dist --external:vite",
+    "typecheck": "tsc --noEmit && npm run typecheck:scripts",
     "build:types": "tsc --noEmit false --declaration --emitDeclarationOnly --outDir dist --rootDir src",
-    "typecheck": "tsc --noEmit",
-    "prepare": "npm run build"
+    "build:js": "esbuild src/plugin.ts src/cli.ts --bundle --platform=node --format=esm --outdir=dist --external:vite"
   },
   "peerDependencies": {
     "vite": ">=6"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "esbuild": "^0.28.0",
-    "typescript": "^5.7.0",
+    "typescript": "^7.0.0",
     "vite": "^8.4.2"
   }
 }
