@@ -1,0 +1,168 @@
+#!/usr/bin/env node
+
+// src/binImplementation.ts
+import fs2 from "node:fs";
+import path2 from "node:path";
+import { pathToFileURL } from "node:url";
+
+// src/pluginScript.ts
+import fs from "node:fs";
+import path from "node:path";
+var defaultConfig = {
+  include: ["src"],
+  exclude: [],
+  outDir: ".directives",
+  external: {}
+};
+function resolveConfig(partial = {}) {
+  return {
+    include: partial.include ?? defaultConfig.include,
+    exclude: [.../* @__PURE__ */ new Set([...defaultConfig.exclude, ...partial.exclude ?? []])],
+    outDir: partial.outDir ?? defaultConfig.outDir,
+    external: { ...defaultConfig.external, ...partial.external ?? {} }
+  };
+}
+function findDirectives(srcDir, exclude) {
+  let entries;
+  try {
+    entries = fs.readdirSync(srcDir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  const results = [];
+  for (const entry of entries) {
+    if (entry.name.startsWith(".")) continue;
+    const fullPath = path.join(srcDir, entry.name);
+    if (entry.isDirectory()) {
+      if (exclude.includes(entry.name)) continue;
+      results.push(...findDirectives(fullPath, exclude));
+    } else if (/\.directive\.ts$/.test(entry.name)) {
+      results.push({
+        name: entry.name.replace(/\.directive\.ts$/, ""),
+        filePath: fullPath
+      });
+    }
+  }
+  return results;
+}
+function collectDirectives(cfg, cwd = process.cwd()) {
+  const byName = /* @__PURE__ */ new Map();
+  for (const dir of cfg.include) {
+    const abs = path.resolve(cwd, dir);
+    if (!fs.existsSync(abs)) continue;
+    for (const d of findDirectives(abs, cfg.exclude)) {
+      const prev = byName.get(d.name);
+      if (prev) {
+        console.warn(`[directives] duplicate "${d.name}": ${prev.filePath} vs ${d.filePath}`);
+      }
+      byName.set(d.name, d);
+    }
+  }
+  return [...byName.values()];
+}
+function generateIndexJS(ds, cfg, outDirAbs) {
+  const emitters = ds.map(({ name }) => `export function ${name}(...props) {
+  return JSON.stringify({ name: ${JSON.stringify(name)}, props })
+}`).join("\n\n");
+  const loaders = [
+    ...ds.map(({ name, filePath }) => {
+      let rel = path.relative(outDirAbs, filePath).replace(/\\/g, "/");
+      if (!rel.startsWith(".")) rel = "./" + rel;
+      return `  ${JSON.stringify(name)}: () => import(${JSON.stringify(rel)}),`;
+    }),
+    ...Object.entries(cfg.external).flatMap(
+      ([pkg, names]) => names.map((name) => `  ${JSON.stringify(name)}: () =>
+    import(${JSON.stringify(pkg)}).then((m) => {
+      if (typeof m[${JSON.stringify(name)}] !== 'function') {
+        throw new Error(
+          '[@onewhoknows/directives] Directive "' + ${JSON.stringify(name)} +
+          '" not found in package "' + ${JSON.stringify(pkg)} + '". ' +
+          'Check the "external" field in directives.config.ts.'
+        )
+      }
+      return { default: m[${JSON.stringify(name)}] }
+    }),`)
+    )
+  ].join("\n");
+  return `// Auto-generated \u2013 do not edit
+
+${emitters}
+
+export const directives = {
+${loaders}
+}
+`;
+}
+function generateIndexDTS(ds, outDirAbs) {
+  const imports = ds.map(({ name, filePath }) => {
+    let rel = path.relative(outDirAbs, filePath).replace(/\\/g, "/").replace(/\.ts$/, "");
+    if (!rel.startsWith(".")) rel = "./" + rel;
+    return `import type { default as ${name}Directive } from '${rel}'`;
+  }).join("\n");
+  const emitters = ds.map(
+    ({ name }) => `/** @see {@link ${name}Directive} */
+export declare function ${name}(...props: DirectiveArgs<typeof ${name}Directive>): string`
+  ).join("\n\n");
+  return `// Auto-generated \u2013 do not edit
+
+type DirectiveFn = (element: Element, ...props: any[]) => void
+type DirectiveLoader = () => Promise<{ default: DirectiveFn }>
+type DirectiveArgs<T> = Parameters<T> extends [any, ...infer Rest] ? Rest : never
+
+${imports}
+
+${emitters}
+
+export declare const directives: Record<string, DirectiveLoader>
+`;
+}
+function writeGeneratedFiles(ds, cfg, cwd = process.cwd()) {
+  const outDirAbs = path.resolve(cwd, cfg.outDir);
+  fs.mkdirSync(outDirAbs, { recursive: true });
+  fs.writeFileSync(path.join(outDirAbs, "index.js"), generateIndexJS(ds, cfg, outDirAbs), "utf-8");
+  fs.writeFileSync(path.join(outDirAbs, "index.d.ts"), generateIndexDTS(ds, outDirAbs), "utf-8");
+}
+function generate(cfg, cwd = process.cwd()) {
+  const ds = collectDirectives(cfg, cwd);
+  writeGeneratedFiles(ds, cfg, cwd);
+  return ds;
+}
+
+// src/binImplementation.ts
+var CONFIG_FILES = [
+  "directives.config.ts",
+  "directives.config.mts",
+  "directives.config.js",
+  "directives.config.mjs"
+];
+async function binRun() {
+  const cfg = resolveConfig(await loadConfig());
+  const ds = generate(cfg);
+  const externalCount = Object.values(cfg.external).reduce((n, arr) => n + arr.length, 0);
+  console.log(
+    `\u2705 @onewhoknows/directives \u2014 ${ds.length} local` + (externalCount ? `, ${externalCount} external` : "") + ` \u2192 ${cfg.outDir}`
+  );
+}
+async function loadConfig() {
+  for (const name of CONFIG_FILES) {
+    const p = path2.resolve(process.cwd(), name);
+    if (!fs2.existsSync(p)) continue;
+    try {
+      const mod = await import(pathToFileURL(p).href);
+      return mod.default ?? mod;
+    } catch (err) {
+      const code = err.code;
+      if (name.endsWith(".ts") && code === "ERR_UNKNOWN_FILE_EXTENSION") {
+        throw new Error(
+          `[@onewhoknows/directives] Cannot load ${name}: this Node (${process.version}) has no native TypeScript support.
+Upgrade to Node \u226522.18 / \u226523.6, or use directives.config.js.`
+        );
+      }
+      throw err;
+    }
+  }
+  return {};
+}
+
+// src/bin.ts
+await binRun();

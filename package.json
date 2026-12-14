@@ -27,26 +27,32 @@
     "./package.json": "./package.json"
   },
   "bin": {
-    "directives": "./dist/cli.js"
+    "directives": "./dist/bin.js"
   },
   "files": [
     "src",
     "dist"
   ],
   "scripts": {
+    "test:dev": "scripts test:dev",
+    "test:build": "scripts test:build",
+    "test:badge": "scripts test:badge",
     "typecheck": "scripts lib:typecheck",
     "commit": "scripts commit --steps typecheck,build",
     "build": "npm run build:js && scripts lib:build:types",
-    "build:js": "scripts lib:build:js src/index.ts src/plugin.ts src/cli.ts"
+    "build:js": "scripts lib:build:js src/index.ts src/plugin.ts src/bin.ts"
   },
   "peerDependencies": {
     "vite": ">=6"
   },
   "devDependencies": {
-    "@onewhoknows/scripts": "github:onewhoknows/scripts#3e8f58ab533b797d2bf0d5f595c5be2b83adce22",
+    "@onewhoknows/scripts": "github:onewhoknows/scripts#7631f2c22a330fa1732e0379cb5ab736468b1252",
     "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.0.0",
     "esbuild": "^0.28.0",
+    "jsdom": "^31.0.0",
     "typescript": "^7.0.0",
-    "vite": "^8.4.2"
+    "vite": "^8.4.2",
+    "vitest": "^5.0.0"
   }
 }

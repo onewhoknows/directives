@@ -1,6 +1,6 @@
 // directives/src/index.ts
 
-type DirectiveFn = (element: Element, ...args: any[]) => void
+type DirectiveFn = (element: Element, ...props: any[]) => void
 type DirectiveLoader = () => Promise<{ default: DirectiveFn }>
 type DirectiveRegistry = Record<string, DirectiveLoader>
 
@@ -29,7 +29,9 @@ export function registerDirectives(registry: DirectiveRegistry): void {
 export function runDirectivesOnPageLoad(registry?: DirectiveRegistry): Promise<void> {
   if (registry) registerDirectives(registry)
 
-  const run = () => processElements(document.querySelectorAll<Element>('[data-directive]'))
+  const run = () => processElements(
+    document.querySelectorAll<Element>('[data-directive], [data-directives]'),
+  )
 
   if (document.readyState === 'loading') {
     return new Promise<void>((resolve) => {
@@ -52,40 +54,79 @@ export function runDirectivesOnDemand(
   registry?: DirectiveRegistry,
 ): Promise<void> {
   if (registry) registerDirectives(registry)
-  return processElements(root.querySelectorAll<Element>('[data-directive]'))
+  return processElements(
+    root.querySelectorAll<Element>('[data-directive], [data-directives]'),
+  )
 }
 
 async function processElements(elements: ArrayLike<Element>): Promise<void> {
   const arr = Array.from(elements)
 
-  // Resolve every directive module in parallel.
   const resolved = await Promise.all(
     arr.map(async (el) => {
-      const raw = el.getAttribute('data-directive')
-      if (!raw) return null
+      const directives = parseDirectives(el)
+      if (directives.length === 0) return null
 
-      let parsed: { name: string; args: any[] }
-      try {
-        parsed = JSON.parse(raw)
-      } catch {
-        console.warn(`Invalid JSON in data-directive: ${raw}`, el)
-        return null
+      const loaders: Array<{ fn: DirectiveFn; props: any[] }> = []
+      for (const item of directives) {
+        const loader = directiveRegistry[item.name]
+        if (!loader) {
+          console.warn(`Directive "${item.name}" not found for element`, el)
+          continue
+        }
+        const mod = await loader()
+        loaders.push({ fn: mod.default, props: item.props ?? [] })
       }
 
-      const loader = directiveRegistry[parsed.name]
-      if (!loader) {
-        console.warn(`Directive "${parsed.name}" not found for element`, el)
-        return null
-      }
-
-      const mod = await loader()
-      return { el, fn: mod.default, args: parsed.args ?? [] }
+      return { el, directives: loaders }
     }),
   )
 
-  // Run serially in document order so parent directives finish before their
-  // descendants' directives begin.
+  // Run serially in document order. Within each element, run directives in
+  // array order so the order provided is the order they execute.
   for (const r of resolved) {
-    if (r && typeof r.fn === 'function') r.fn(r.el, ...r.args)
+    if (!r) continue
+    for (const { fn, props } of r.directives) {
+      if (typeof fn === 'function') fn(r.el, ...props)
+    }
   }
+}
+
+type ParsedDirective = { name: string; props?: any[] }
+
+function parseDirectives(el: Element): ParsedDirective[] {
+  const result: ParsedDirective[] = []
+
+  for (const attr of ['data-directive', 'data-directives']) {
+    const raw = el.getAttribute(attr)
+    if (!raw) continue
+
+    const parsed = parseDirectivesAttr(raw)
+    if (parsed) result.push(...parsed)
+    else console.warn(`Invalid ${attr}: ${raw}`, el)
+  }
+
+  return result
+}
+
+function parseDirectivesAttr(raw: string): ParsedDirective[] | null {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    // JSX attribute coercion turns `[a, b]` into `a.toString() + ',' + b.toString()`
+    // — comma-joined with no outer brackets. Wrap and retry.
+    try {
+      parsed = JSON.parse(`[${raw}]`)
+    } catch {
+      return null
+    }
+  }
+
+  if (!Array.isArray(parsed)) parsed = [parsed]
+
+  return (parsed as unknown[]).filter(
+    (item): item is ParsedDirective =>
+      !!item && typeof item === 'object' && typeof (item as ParsedDirective).name === 'string',
+  )
 }

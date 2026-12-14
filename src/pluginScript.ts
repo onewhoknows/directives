@@ -6,10 +6,10 @@ import path from 'node:path'
 export type Directive = { name: string; filePath: string }
 
 export type DirectivesConfig = {
-  include: string[]                       // dirs to scan, relative to cwd
-  exclude: string[]                       // dir *names* to skip anywhere in the tree
-  outDir: string                          // generated helpers, relative to cwd
-  external: Record<string, string[]>      // package → directive names
+  include: string[]
+  exclude: string[]
+  outDir: string
+  external: Record<string, string[]>
 }
 
 export const defaultConfig: DirectivesConfig = {
@@ -75,65 +75,71 @@ export function collectDirectives(
 }
 
 function generateIndexJS(ds: Directive[], cfg: DirectivesConfig, outDirAbs: string): string {
-  let code = `// Auto-generated – do not edit\n\n`
+  const emitters = ds
+    .map(({ name }) => `export function ${name}(...props) {
+  return JSON.stringify({ name: ${JSON.stringify(name)}, props })
+}`)
+    .join('\n\n')
 
-  // Typed emitters: JSON-string helper per directive
-  for (const { name } of ds) {
-    code += `export function ${name}(...args) {\n`
-    code += `  return JSON.stringify({ name: ${JSON.stringify(name)}, args })\n`
-    code += `}\n\n`
-  }
+  const loaders = [
+    ...ds.map(({ name, filePath }) => {
+      let rel = path.relative(outDirAbs, filePath).replace(/\\/g, '/')
+      if (!rel.startsWith('.')) rel = './' + rel
+      return `  ${JSON.stringify(name)}: () => import(${JSON.stringify(rel)}),`
+    }),
+    ...Object.entries(cfg.external).flatMap(([pkg, names]) =>
+      names.map((name) => `  ${JSON.stringify(name)}: () =>
+    import(${JSON.stringify(pkg)}).then((m) => {
+      if (typeof m[${JSON.stringify(name)}] !== 'function') {
+        throw new Error(
+          '[@onewhoknows/directives] Directive "' + ${JSON.stringify(name)} +
+          '" not found in package "' + ${JSON.stringify(pkg)} + '". ' +
+          'Check the "external" field in directives.config.ts.'
+        )
+      }
+      return { default: m[${JSON.stringify(name)}] }
+    }),`)
+    ),
+  ].join('\n')
 
-  // Registry: name → lazy loader. Local + external merged, single source of truth.
-  code += `export const directives = {\n`
+  return `// Auto-generated – do not edit
 
-  for (const { name, filePath } of ds) {
-    let rel = path.relative(outDirAbs, filePath).replace(/\\/g, '/')
-    if (!rel.startsWith('.')) rel = './' + rel
-    code += `  ${JSON.stringify(name)}: () => import(${JSON.stringify(rel)}),\n`
-  }
+${emitters}
 
-  for (const [pkg, names] of Object.entries(cfg.external)) {
-    for (const name of names) {
-      code += `  ${JSON.stringify(name)}: () =>\n`
-      code += `    import(${JSON.stringify(pkg)}).then((m) => {\n`
-      code += `      if (typeof m[${JSON.stringify(name)}] !== 'function') {\n`
-      code += `        throw new Error(\n`
-      code += `          '[@onewhoknows/directives] Directive "' + ${JSON.stringify(name)} +\n`
-      code += `          '" not found in package "' + ${JSON.stringify(pkg)} + '". ' +\n`
-      code += `          'Check the "external" field in directives.config.ts.'\n`
-      code += `        )\n`
-      code += `      }\n`
-      code += `      return { default: m[${JSON.stringify(name)}] }\n`
-      code += `    }),\n`
-    }
-  }
-
-  code += `}\n`
-  return code
+export const directives = {
+${loaders}
+}
+`
 }
 
 function generateIndexDTS(ds: Directive[], outDirAbs: string): string {
-  let decl = `// Auto-generated – do not edit\n\n`
-  decl += `type DirectiveFn = (element: Element, ...args: any[]) => void\n`
-  decl += `type DirectiveLoader = () => Promise<{ default: DirectiveFn }>\n`
-  decl += `type DirectiveArgs<T> = Parameters<T> extends [any, ...infer Rest] ? Rest : never\n\n`
+  const imports = ds
+    .map(({ name, filePath }) => {
+      let rel = path.relative(outDirAbs, filePath).replace(/\\/g, '/').replace(/\.ts$/, '')
+      if (!rel.startsWith('.')) rel = './' + rel
+      return `import type { default as ${name}Directive } from '${rel}'`
+    })
+    .join('\n')
 
-  // Relative to the OUTPUT FILE, not process.cwd().
-  for (const { name, filePath } of ds) {
-    let rel = path.relative(outDirAbs, filePath).replace(/\\/g, '/').replace(/\.ts$/, '')
-    if (!rel.startsWith('.')) rel = './' + rel
-    decl += `import type { default as ${name}Directive } from '${rel}'\n`
-  }
+  const emitters = ds
+    .map(({ name }) =>
+      `/** @see {@link ${name}Directive} */\n` +
+      `export declare function ${name}(...props: DirectiveArgs<typeof ${name}Directive>): string`
+    )
+    .join('\n\n')
 
-  decl += `\n`
-  for (const { name } of ds) {
-    decl += `/** @see {@link ${name}Directive} */\n`
-    decl += `export declare function ${name}(...args: DirectiveArgs<typeof ${name}Directive>): string\n`
-  }
+  return `// Auto-generated – do not edit
 
-  decl += `\nexport declare const directives: Record<string, DirectiveLoader>\n`
-  return decl
+type DirectiveFn = (element: Element, ...props: any[]) => void
+type DirectiveLoader = () => Promise<{ default: DirectiveFn }>
+type DirectiveArgs<T> = Parameters<T> extends [any, ...infer Rest] ? Rest : never
+
+${imports}
+
+${emitters}
+
+export declare const directives: Record<string, DirectiveLoader>
+`
 }
 
 export function writeGeneratedFiles(

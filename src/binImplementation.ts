@@ -1,10 +1,4 @@
-#!/usr/bin/env node
-// directives/src/cli.ts
-//
-// Because @onewhoknows/directives/plugin is a Vite plugin, its code generation
-// only runs when Vite starts. During `tsc --noEmit` / production type checks,
-// Vite hasn't run yet, so `.directives/index.d.ts` doesn't exist. This CLI
-// generates the same files from a plain Node context.
+// directives/src/binImplementation.ts
 
 import fs from 'node:fs'
 import path from 'node:path'
@@ -17,6 +11,18 @@ const CONFIG_FILES = [
   'directives.config.js',
   'directives.config.mjs',
 ] as const
+
+export async function binRun(): Promise<void> {
+  const cfg = resolveConfig(await loadConfig())
+  const ds = generate(cfg)
+  const externalCount = Object.values(cfg.external).reduce((n, arr) => n + arr.length, 0)
+
+  console.log(
+    `✅ @onewhoknows/directives — ${ds.length} local` +
+    (externalCount ? `, ${externalCount} external` : '') +
+    ` → ${cfg.outDir}`,
+  )
+}
 
 async function loadConfig(): Promise<Partial<DirectivesConfig>> {
   for (const name of CONFIG_FILES) {
@@ -41,13 +47,3 @@ async function loadConfig(): Promise<Partial<DirectivesConfig>> {
   }
   return {}
 }
-
-const cfg = resolveConfig(await loadConfig())
-const ds = generate(cfg)
-const externalCount = Object.values(cfg.external).reduce((n, arr) => n + arr.length, 0)
-
-console.log(
-  `✅ @onewhoknows/directives — ${ds.length} local` +
-  (externalCount ? `, ${externalCount} external` : '') +
-  ` → ${cfg.outDir}`,
-)

@@ -1,31 +1,46 @@
 # @onewhoknows/directives
+
+![Coverage](vitest/badge.svg)
+
 Pass data from [Hono](https://hono.dev/) (server) to a directive (browser function) attached to an html element. The directive receives the element and Hono props.
 
 ## Example
-- Directive (browser function):
+- On click directive (browser function):
   ```ts
   // src/onBtnClick.directive.ts
 
   export default (el: HTMLButtonElement, name: string) => {
     el.addEventListener('click', () => {
-      console.log({ el, name })
+      console.log('click', { el, name })
     })
   }
   ```
-- Hono (server):
+- On focus directive (browser function):
+  ```ts
+  // src/onFocus.directive.ts
+
+  export default (el: HTMLButtonElement) => {
+    el.addEventListener('focus', () => {
+      console.log('focus', { el })
+    })
+  }
+  ```
+- Hono (server) using directivesf:
   ```tsx
   // src/Example.tsx
 
   import type { FC } from 'hono/jsx'
-  import { onBtnClick } from '@onewhoknows/directives/compiled'
+  import { onFocus, onBtnClick } from '@onewhoknows/directives/compiled'
 
   export const Example = (({ name }) => {
     return <>
-      <button data-directive={onBtnClick(name)} type="button">Click Me!</button>
+      <button data-directive={onBtnClick(name)} type="button">One directive bound</button>
+
+      <button data-directives={[ onFocus(), onBtnClick(name) ]} type="button">Multiple directives bound</button>
     </>
   }) satisfies FC<{ name: string }>
   ```
-- The name of the directive (e.g., `onBtnClick`) matches the directive's filename
+- The name of the directive (`onBtnClick`, `onFocus` etc.,) matches the directive's filename
 - Once a `.directive.ts` file is created, our Vite Plugin puts it @ `@onewhoknows/directives/compiled` via HMR
 - **Hover over a directive function (e.g., `onBtnClick()`) and you'll see a JSDoc comment w/ a link to go to its `.directive.ts` file**
 

@@ -1,4 +1,4 @@
-type DirectiveFn = (element: Element, ...args: any[]) => void;
+type DirectiveFn = (element: Element, ...props: any[]) => void;
 type DirectiveLoader = () => Promise<{
     default: DirectiveFn;
 }>;

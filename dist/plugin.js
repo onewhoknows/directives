@@ -57,85 +57,60 @@ function collectDirectives(cfg, cwd = process.cwd()) {
   return [...byName.values()];
 }
 function generateIndexJS(ds, cfg, outDirAbs) {
-  let code = `// Auto-generated \u2013 do not edit
+  const emitters = ds.map(({ name }) => `export function ${name}(...props) {
+  return JSON.stringify({ name: ${JSON.stringify(name)}, props })
+}`).join("\n\n");
+  const loaders = [
+    ...ds.map(({ name, filePath }) => {
+      let rel = path.relative(outDirAbs, filePath).replace(/\\/g, "/");
+      if (!rel.startsWith(".")) rel = "./" + rel;
+      return `  ${JSON.stringify(name)}: () => import(${JSON.stringify(rel)}),`;
+    }),
+    ...Object.entries(cfg.external).flatMap(
+      ([pkg, names]) => names.map((name) => `  ${JSON.stringify(name)}: () =>
+    import(${JSON.stringify(pkg)}).then((m) => {
+      if (typeof m[${JSON.stringify(name)}] !== 'function') {
+        throw new Error(
+          '[@onewhoknows/directives] Directive "' + ${JSON.stringify(name)} +
+          '" not found in package "' + ${JSON.stringify(pkg)} + '". ' +
+          'Check the "external" field in directives.config.ts.'
+        )
+      }
+      return { default: m[${JSON.stringify(name)}] }
+    }),`)
+    )
+  ].join("\n");
+  return `// Auto-generated \u2013 do not edit
 
-`;
-  for (const { name } of ds) {
-    code += `export function ${name}(...args) {
-`;
-    code += `  return JSON.stringify({ name: ${JSON.stringify(name)}, args })
-`;
-    code += `}
+${emitters}
 
+export const directives = {
+${loaders}
+}
 `;
-  }
-  code += `export const directives = {
-`;
-  for (const { name, filePath } of ds) {
-    let rel = path.relative(outDirAbs, filePath).replace(/\\/g, "/");
-    if (!rel.startsWith(".")) rel = "./" + rel;
-    code += `  ${JSON.stringify(name)}: () => import(${JSON.stringify(rel)}),
-`;
-  }
-  for (const [pkg, names] of Object.entries(cfg.external)) {
-    for (const name of names) {
-      code += `  ${JSON.stringify(name)}: () =>
-`;
-      code += `    import(${JSON.stringify(pkg)}).then((m) => {
-`;
-      code += `      if (typeof m[${JSON.stringify(name)}] !== 'function') {
-`;
-      code += `        throw new Error(
-`;
-      code += `          '[@onewhoknows/directives] Directive "' + ${JSON.stringify(name)} +
-`;
-      code += `          '" not found in package "' + ${JSON.stringify(pkg)} + '". ' +
-`;
-      code += `          'Check the "external" field in directives.config.ts.'
-`;
-      code += `        )
-`;
-      code += `      }
-`;
-      code += `      return { default: m[${JSON.stringify(name)}] }
-`;
-      code += `    }),
-`;
-    }
-  }
-  code += `}
-`;
-  return code;
 }
 function generateIndexDTS(ds, outDirAbs) {
-  let decl = `// Auto-generated \u2013 do not edit
-
-`;
-  decl += `type DirectiveFn = (element: Element, ...args: any[]) => void
-`;
-  decl += `type DirectiveLoader = () => Promise<{ default: DirectiveFn }>
-`;
-  decl += `type DirectiveArgs<T> = Parameters<T> extends [any, ...infer Rest] ? Rest : never
-
-`;
-  for (const { name, filePath } of ds) {
+  const imports = ds.map(({ name, filePath }) => {
     let rel = path.relative(outDirAbs, filePath).replace(/\\/g, "/").replace(/\.ts$/, "");
     if (!rel.startsWith(".")) rel = "./" + rel;
-    decl += `import type { default as ${name}Directive } from '${rel}'
-`;
-  }
-  decl += `
-`;
-  for (const { name } of ds) {
-    decl += `/** @see {@link ${name}Directive} */
-`;
-    decl += `export declare function ${name}(...args: DirectiveArgs<typeof ${name}Directive>): string
-`;
-  }
-  decl += `
+    return `import type { default as ${name}Directive } from '${rel}'`;
+  }).join("\n");
+  const emitters = ds.map(
+    ({ name }) => `/** @see {@link ${name}Directive} */
+export declare function ${name}(...props: DirectiveArgs<typeof ${name}Directive>): string`
+  ).join("\n\n");
+  return `// Auto-generated \u2013 do not edit
+
+type DirectiveFn = (element: Element, ...props: any[]) => void
+type DirectiveLoader = () => Promise<{ default: DirectiveFn }>
+type DirectiveArgs<T> = Parameters<T> extends [any, ...infer Rest] ? Rest : never
+
+${imports}
+
+${emitters}
+
 export declare const directives: Record<string, DirectiveLoader>
 `;
-  return decl;
 }
 function writeGeneratedFiles(ds, cfg, cwd = process.cwd()) {
   const outDirAbs = path.resolve(cwd, cfg.outDir);
