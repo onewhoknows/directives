@@ -1,8 +1,13 @@
 {
   "name": "@onewhoknows/directives",
   "version": "1.0.0",
-  "description": "Pass data from Hono (server) to a directive (browser function) attached to an html element. The directive receives the element and Hono props.",
+  "type": "module",
+  "license": "MIT",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "author": "https://github.com/onewhoknows",
   "homepage": "https://github.com/onewhoknows/directives#readme",
+  "description": "Pass data & HTML elements, from Hono (server-side TSX), to typed client side functions (Directives)",
   "bugs": {
     "url": "https://github.com/onewhoknows/directives/issues"
   },
@@ -10,11 +15,6 @@
     "type": "git",
     "url": "git+https://github.com/onewhoknows/directives.git"
   },
-  "license": "MIT",
-  "author": "https://github.com/onewhoknows",
-  "type": "module",
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -33,6 +33,9 @@
     "src",
     "dist"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "test:dev": "scripts test:dev",
     "test:build": "scripts test:build",
@@ -46,7 +49,7 @@
     "vite": ">=6"
   },
   "devDependencies": {
-    "@onewhoknows/scripts": "github:onewhoknows/scripts#7631f2c22a330fa1732e0379cb5ab736468b1252",
+    "@onewhoknows/scripts": "github:onewhoknows/scripts#683ab1f275fbb05a09244a1d15ecb72b644f5662",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.0.0",
     "esbuild": "^0.28.0",
