@@ -7,7 +7,7 @@
   "types": "./dist/index.d.ts",
   "author": "https://github.com/onewhoknows",
   "homepage": "https://github.com/onewhoknows/directives#readme",
-  "description": "Pass data & HTML elements, from Hono (server-side TSX), to typed client side functions (Directives)",
+  "description": "Hono's RPC gives us typed routes. @onewhoknows/api gives us everything around typed routes like error handling, success handling, validation, and type-safe inference. Packaged with @onewhoknows/api/fe and @onewhoknows/api/be entry points, so client-side & server-side code contamination does NOT happen.",
   "bugs": {
     "url": "https://github.com/onewhoknows/directives/issues"
   },
@@ -41,15 +41,15 @@
     "test:build": "scripts test:build",
     "test:badge": "scripts test:badge",
     "typecheck": "scripts lib:typecheck",
-    "commit": "scripts commit --steps typecheck,build",
-    "build": "npm run build:js && scripts lib:build:types",
-    "build:js": "scripts lib:build:js src/index.ts src/plugin.ts src/bin.ts"
+    "git:push": "npm run build && scripts git:push",
+    "build:js": "scripts lib:build:js src/index.ts src/plugin.ts src/bin.ts",
+    "build": "npm run build:js && scripts lib:build:types && scripts test:build"
   },
   "peerDependencies": {
     "vite": ">=6"
   },
   "devDependencies": {
-    "@onewhoknows/scripts": "github:onewhoknows/scripts#683ab1f275fbb05a09244a1d15ecb72b644f5662",
+    "@onewhoknows/scripts": "github:onewhoknows/scripts#14deef32abb473253cc48749ee8442644988b7a0",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.0.0",
     "esbuild": "^0.28.0",

@@ -84,7 +84,7 @@ function generateIndexJS(ds, cfg, outDirAbs) {
     }),`)
     )
   ].join("\n");
-  return `// Auto-generated \u2013 do not edit
+  return `// Auto-generated - do not edit
 
 ${emitters}
 
@@ -103,11 +103,11 @@ function generateIndexDTS(ds, outDirAbs) {
     ({ name }) => `/** @see {@link ${name}Directive} */
 export declare function ${name}(...props: DirectiveArgs<typeof ${name}Directive>): string`
   ).join("\n\n");
-  return `// Auto-generated \u2013 do not edit
+  return `// Auto-generated - do not edit
 
 type DirectiveFn = (element: Element, ...props: any[]) => void
 type DirectiveLoader = () => Promise<{ default: DirectiveFn }>
-type DirectiveArgs<T> = Parameters<T> extends [any, ...infer Rest] ? Rest : never
+type DirectiveArgs<T extends (...args: any[]) => any> = Parameters<T> extends [any, ...infer Rest] ? Rest : never
 
 ${imports}
 
