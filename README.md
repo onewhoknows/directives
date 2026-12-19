@@ -15,9 +15,12 @@ Pass data & HTML elements, from [Hono](https://hono.dev/) (server-side TSX), to 
 1. **Bind to Hono Element:**
     - Bind one directive: `<a data-directive={onFocus()} />`
     - Bind multiple directives: `<button data-directives={onFocus(), onClick(serverSideProp1, serverSideProp2)} />`
+1. **Compile directives:**
+    - Happens automatically during HMR thanks to our Vite Plugin
+    - Happens on demand w/ our CLI by running `build-directives`
 1. **Run directives:**
-    - To run all directives on page load, call `runDirectivesOnPageLoad()`
-    - To run directives on a snippet that was added to the DOM post page load, call `runDirectivesOnDemand(container)`
+    - To run all directives on a page, on page load, call `runDirectivesOnPageLoad()`
+    - To run directives on an html element (e.g., added to the DOM post page load), call `runDirectivesOnDemand(element)`
 
 
 ## Example
@@ -224,9 +227,7 @@ Pass data & HTML elements, from [Hono](https://hono.dev/) (server-side TSX), to 
 
 
 ## CLI
-
-- Thanks to our Vite plugin, `.directives/` is populated when the dev server runs
-- In CI or `tsc --noEmit` checks where Vite hasn't started yet, run `directives` first, example:
+- `npx build-directives` takes no flags or arguments and uses the optional `directives.config.ts` to produce the exact same output as the Vite plugin, example:
 - Call our CLI w/ `bash`:
     ```bash
     npx directives
@@ -235,11 +236,10 @@ Pass data & HTML elements, from [Hono](https://hono.dev/) (server-side TSX), to 
     ```jsonc
     {
       "scripts": {
-        "typecheck": "directives && tsc --noEmit"
+        "typecheck": "build-directives && tsc --noEmit"
       }
     }
     ```
-- `npx directives` takes no flags or arguments and uses the optional `directives.config.ts` to produce the exact same output as the Vite plugin
 
 
 ## Install

@@ -23,33 +23,33 @@
     "./plugin": {
       "types": "./dist/plugin.d.ts",
       "import": "./dist/plugin.js"
-    },
-    "./package.json": "./package.json"
+    }
   },
   "bin": {
-    "directives": "./dist/bin.js"
+    "build-directives": "dist/bin.js"
   },
-  "files": [
-    "src",
-    "dist"
-  ],
   "publishConfig": {
     "access": "public"
   },
+  "files": [
+    "src",
+    "dist",
+    "!src/**/*.test.ts",
+    "vitest/badge.svg",
+    "vitest/vitest.config.ts"
+  ],
   "scripts": {
-    "test:dev": "scripts test:dev",
-    "test:build": "scripts test:build",
-    "test:badge": "scripts test:badge",
-    "typecheck": "scripts lib:typecheck",
+    "prepublishOnly": "npm run build",
+    "pack": "npm run build && scripts lib:pack",
     "git:push": "npm run build && scripts git:push",
-    "build:js": "scripts lib:build:js src/index.ts src/plugin.ts src/bin.ts",
-    "build": "npm run build:js && scripts lib:build:types && scripts test:build"
+    "build": "npm run lib:build && scripts test:build",
+    "lib:build": "scripts lib:build src/index.ts src/plugin.ts src/bin.ts"
   },
   "peerDependencies": {
     "vite": ">=6"
   },
   "devDependencies": {
-    "@onewhoknows/scripts": "github:onewhoknows/scripts#14deef32abb473253cc48749ee8442644988b7a0",
+    "@onewhoknows/scripts": "^1.0.0",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.0.0",
     "esbuild": "^0.28.0",
